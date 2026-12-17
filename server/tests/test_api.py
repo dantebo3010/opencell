@@ -220,6 +220,14 @@ def test_predict_top_changes_signs(client):
     assert j["lfc_stats"]["max"] >= j["lfc_stats"]["min"]
 
 
+def test_predict_changes_are_optional_and_cover_every_listed_gene(client):
+    c, *_ = client
+    assert "changes" not in post(c).json()
+    j = post(c, include_changes=True).json()
+    assert [x["gene"] for x in j["changes"]] == j["up"] + j["down"]
+    assert all(core.finite(x["lfc"]) for x in j["changes"])
+
+
 def test_predict_gene_knockdown_uses_kg_sentence(client):
     c, *_ = client
     r = c.post("/predict", json={"dataset": "k562", "perturbation": {"kind": "gene", "gene": "myc"}, "include_prompt": True})

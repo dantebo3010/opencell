@@ -152,6 +152,17 @@ def top_changes(lfc: np.ndarray, genes: Sequence[str], n: int = 12) -> dict:
     return {"up": up, "down": down}
 
 
+def gene_changes(lfc: np.ndarray, genes: Sequence[str], up: Sequence[str], down: Sequence[str]) -> list[dict]:
+    """Predicted change for every gene the model listed, in the model's own order.
+
+    top_changes keeps only the largest few. This keeps all of them, so an experiment can ask
+    whether a gene's predicted value moves when the answer is cut at a different token limit.
+    """
+    lfc = np.asarray(lfc, dtype=np.float64)
+    index = {g: i for i, g in enumerate(genes)}
+    return [{"gene": g, "lfc": round(float(lfc[index[g]]), 6)} for g in list(up) + list(down) if g in index]
+
+
 def rank_overlap(pred: Sequence[str], truth: Sequence[str], k: int = 50) -> float:
     """Share of the top-k predicted genes that are also in the top-k truth genes."""
     p, t = set(pred[:k]), set(truth[:k])

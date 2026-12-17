@@ -249,6 +249,21 @@ def test_top_changes_zero_change_not_listed():
     assert t == {"up": [], "down": []}
 
 
+def test_gene_changes_keeps_every_listed_gene_in_model_order():
+    lfc = np.array([0.5, -0.7, 0.0, 0.2, -0.1, 0.9, 0.0])
+    changes = core.gene_changes(lfc, GENES, ["CD3E", "MYC"], ["TP53", "HBG1"])
+    assert changes == [
+        {"gene": "CD3E", "lfc": 0.9},
+        {"gene": "MYC", "lfc": 0.5},
+        {"gene": "TP53", "lfc": -0.7},
+        {"gene": "HBG1", "lfc": -0.1},
+    ]
+
+
+def test_gene_changes_empty_when_nothing_was_listed():
+    assert core.gene_changes(np.ones(7), GENES, [], []) == []
+
+
 def test_rank_overlap():
     assert core.rank_overlap(["A", "B", "C"], ["C", "B", "X"], k=3) == pytest.approx(2 / 3)
     assert core.rank_overlap([], ["A"], k=5) == 0.0

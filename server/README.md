@@ -27,3 +27,6 @@ Off unless you set it: `CELLGEMMA_API_KEY`, `CELLGEMMA_CORS`, `CELLGEMMA_RATE_PE
     python -m pytest -m "not live and not network"          # logic and API with a stand-in model
     python -m pytest -m network                             # public data sources
     CELLGEMMA_URL=http://localhost:8811 python -m pytest -m live   # the real model
+
+## Answer length
+The model's gene list is cut by a token budget, not a gene count. `compare_lengths.py` compares answers at different lengths against a running server; the findings and the settings to record are in `../docs/GENE-LIST-LENGTH.md`.

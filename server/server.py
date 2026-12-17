@@ -150,6 +150,7 @@ class PredictRequest(BaseModel):
     seed: Optional[int] = Field(None, ge=0, le=2**31 - 1)
     top_n: int = Field(12, ge=1, le=50)
     include_prompt: bool = False
+    include_changes: bool = False
 
 
 # ---------------------------------------------------------------- routes
@@ -290,6 +291,8 @@ def predict(req: PredictRequest, request: Request):
     }
     if req.include_prompt:
         resp["prompt"] = prompt
+    if req.include_changes:
+        resp["changes"] = core.gene_changes(lfc, genes_list, up, down)
     return resp
 
 
