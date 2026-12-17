@@ -7,14 +7,14 @@ import { PAGES, metaTags, breadcrumb } from "./seo.mjs";
 
 const ICON = `<link rel="icon" href="/brand/favicon.ico" sizes="48x48" /><link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" /><link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" /><link rel="manifest" href="/brand/site.webmanifest" /><meta name="theme-color" content="#F3F3F3" />`;
-const head = (key, crumb) => `<!doctype html>
+const head = (key, crumb, scheme = "light") => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="${scheme}" />
   ${metaTags(key)}
-  ${ICON}
+  ${ICON}${scheme === "light dark" ? `\n  <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)" />` : ""}
   ${breadcrumb(key, crumb)}
   <script src="/config.js"></script>
 </head>`;
@@ -49,7 +49,7 @@ const ABOUT = `<dialog id="about">
   </dialog>`;
 
 function explorer({ page, key, crumb, h1, status, side = "", cls = "" }) {
-  return `${head(key, crumb)}
+  return `${head(key, crumb, page === "app" ? "light dark" : "light")}
 <body data-page="${page}">
   <noscript><p>${PAGES[key].description} Read the <a href="/cellgemma/">CellGemma guide</a>, or see <a href="/">what OpenCell is</a>. This page needs JavaScript.</p></noscript>
   <div class="app${cls}"${cls ? ' data-mode="result"' : ""}>

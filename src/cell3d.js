@@ -18,6 +18,14 @@ import { LAYOUT, membraneGeometry, nucleusGeometry, nucleusBowlGeometry, chromos
 // ?px=0.4 renders at a fraction of the screen resolution. Used by the browser tests, which run on a software GL driver.
 const PX = Math.min(2, Math.max(0, parseFloat(new URLSearchParams(location.search).get("px")) || 0));
 
+// The Predict page follows the system theme in CSS; the cell's studio backdrop follows it too, so the canvas
+// never sits as a bright square on a dark page. Other pages keep the light studio.
+const LIGHT_STAGE_BG = new THREE.Color().setRGB(1.1153 / 0.92, 1.1153 / 0.92, 1.1153 / 0.92, THREE.LinearSRGBColorSpace);
+const DARK_STAGE_BG = new THREE.Color().setRGB(0.015, 0.016, 0.019, THREE.LinearSRGBColorSpace);
+const DARK_LENS_BG = new THREE.Color().setRGB(0.02, 0.022, 0.026, THREE.LinearSRGBColorSpace);
+const LIGHT_LENS_BG = new THREE.Color().setRGB(1.22, 1.22, 1.24, THREE.LinearSRGBColorSpace);
+const prefersDark = () => document.body?.dataset.page === "app" && !!window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+
 // A solid, cut-open 3D cell in a light studio. One accent colour (coral) marks the thing that is changing:
 // the markers on the membrane and the genes that switch on. Everything else is a calm, saturated palette.
 
@@ -150,11 +158,22 @@ export class CellScene {
     this.renderer.localClippingEnabled = true;
 
     this.scene = new THREE.Scene();
-    // the page is #F3F3F3; this is the linear value that comes out as exactly that after the neutral tone mapping
-    this.bgTex = new THREE.Color().setRGB(1.1153 / 0.92, 1.1153 / 0.92, 1.1153 / 0.92, THREE.LinearSRGBColorSpace);
+    // the page is #F3F3F3 (or the dark workspace); this is the linear value that comes out as exactly that after the neutral tone mapping
+    this.bgTex = (prefersDark() ? DARK_STAGE_BG : LIGHT_STAGE_BG).clone();
     this.scene.background = this.bgTex;
     this.scene.environment = studioEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.42;
+    // follow the system setting live, without a reload
+    this.themeQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+    this.themeQuery?.addEventListener?.("change", () => {
+      this.bgTex = (prefersDark() ? DARK_STAGE_BG : LIGHT_STAGE_BG).clone();
+      if (this.scene.background) this.scene.background = this.bgTex;
+      if (this.lens?.scenes) {
+        for (const S of Object.values(this.lens.scenes)) S.background = (prefersDark() ? DARK_LENS_BG : LIGHT_LENS_BG).clone();
+        this.lens.drawn = false;
+      }
+      this.wake();
+    });
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.setFromSphericalCoords(VIEWS.whole.dist, VIEWS.whole.polar, 0.12);
@@ -726,7 +745,7 @@ float wob(vec3 p, float t){ return sin(p.x*3.1+t*0.8)*sin(p.y*2.7-t*0.6)*sin(p.z
     const L = this.lens;
     if (!L.scenes[id]) {
       const S = new THREE.Scene(), r = rng(21);
-      S.background = new THREE.Color().setRGB(1.22, 1.22, 1.24, THREE.LinearSRGBColorSpace);
+      S.background = (prefersDark() ? DARK_LENS_BG : LIGHT_LENS_BG).clone();
       S.environment = this.scene.environment; S.environmentIntensity = 0.5;
       const key = new THREE.DirectionalLight("#FFFFFF", 2.6); key.position.set(-1.5, 4, 1.5);
       // (no shadow here either: the close-up is drawn once, and its depth comes from the light and the clay shading)
