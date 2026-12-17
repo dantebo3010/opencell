@@ -9,6 +9,7 @@ CellGemma (`google/cellgemma-e4b`) is free to download under Apache-2.0. It is f
 - A computer with an NVIDIA GPU. The model weights are about 16 GB. A card with 24 GB or more is the sensible starting point. Cards below that, and Macs, have **not been tried**.
 - Python 3.10 or newer.
 - About 20 GB of free disk for the weights.
+- On Windows, use WSL2 and follow [Path 1b](#path-1b-windows-with-wsl2) below. The rest of this page assumes Linux or macOS.
 
 ## What was and was not tested
 
@@ -18,6 +19,7 @@ CellGemma (`google/cellgemma-e4b`) is free to download under Apache-2.0. It is f
 | API logic with a stand-in model (all routes, key, CORS list, rate limit, queue cap, sharing) | Automated tests pass. |
 | `server/start.sh` on a clean machine | Only the "PyTorch is missing" message was run (on a Mac). The full install was **not** run on a clean machine. |
 | Docker image and compose file | Written, **never built or run**. Treat as a starting point. |
+| Windows with WSL2 | Written from the standard WSL2 and PyTorch setup, **not run on a Windows machine**. See [Path 1b](#path-1b-windows-with-wsl2). |
 | Cloudflare tunnel, Tailscale, cloud and Indian GPU hosts | Not run. The commands are the standard ones from those tools. |
 
 If something here fails for you, please say so. That is the most useful thing you can send back.
@@ -49,6 +51,173 @@ If something here fails for you, please say so. That is the most useful thing yo
    ```
 
    With the proxy above the explorer connects by itself. You can also skip the proxy: open `/app/`, choose **Bring your CellGemma API key**, type `http://localhost:8811` in the Connect screen, and press **Test and connect**.
+
+## Path 1b: Windows with WSL2
+
+Windows can run the same Linux server through WSL2 (Windows Subsystem for Linux). The server and the interface run inside Ubuntu. You open the interface in your normal Windows browser. After the WSL2 setup, the commands are the same as Path 1.
+
+### What this was tested on
+
+This section has **not been run on a Windows machine** yet. No Windows version, graphics card or NVIDIA driver was available to test with. It was written from the standard WSL2, NVIDIA and PyTorch instructions. The Ubuntu commands are the same as Path 1, which was run end to end on the NVIDIA machine used to build the project. Not tested here: installing WSL2, the Windows NVIDIA driver, CUDA inside WSL2, downloading and loading the model on a Windows host, and the Windows browser reaching the Vite server.
+
+If you run it, please add your result to issue [#29](https://github.com/healthlabstech/opencell/issues/29) and edit this paragraph with your Windows version, graphics card and driver version. Until then, treat this as a careful starting point, not a proven path.
+
+### 1. Check Windows and the graphics driver
+
+Use Windows 11, or Windows 10 version 21H2 or newer with all updates. WSL2 with GPU support needs a current Windows build. Install the normal NVIDIA Windows driver from <https://www.nvidia.com/Download/index.aspx>. Do not install an NVIDIA Linux driver inside WSL: WSL gets the GPU through the Windows driver.
+
+In PowerShell, check both:
+
+```powershell
+winver
+nvidia-smi
+```
+
+`nvidia-smi` should print the card and the driver version. If it does not, update the NVIDIA driver, restart Windows, and try again.
+
+### 2. Install WSL2 and Ubuntu
+
+Open PowerShell **as Administrator**:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Restart when Windows asks. Ubuntu then opens and asks for a Linux username and password. They are separate from your Windows account; write them down.
+
+If WSL is already installed, update it and make sure Ubuntu uses version 2:
+
+```powershell
+wsl --update
+wsl --set-default-version 2
+wsl --list --verbose
+```
+
+The `VERSION` column for Ubuntu must say `2`. If it says `1`, run `wsl --set-version Ubuntu 2`.
+
+### 3. Check the GPU inside Ubuntu
+
+Open Ubuntu from the Start menu, or run `wsl` from PowerShell. Then:
+
+```bash
+nvidia-smi
+```
+
+This should show the same card as Windows. If it says `command not found`, or `NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver`, update the Windows NVIDIA driver, run `wsl --shutdown` in PowerShell, and open Ubuntu again. Do not try to fix this with `apt install nvidia-driver-...` inside WSL.
+
+### 4. Install the Linux tools
+
+```bash
+sudo apt update
+sudo apt install -y git curl python3 python3-venv python3-pip
+python3 --version
+```
+
+`python3 --version` must be 3.10 or newer. Ubuntu 22.04 has 3.10; Ubuntu 24.04 has 3.12.
+
+### 5. Get the project on the Linux disk
+
+```bash
+cd ~
+git clone https://github.com/healthlabstech/opencell
+cd opencell
+```
+
+Keep the project in your Linux home folder, not under `/mnt/c`. The model is large, and `/mnt/c` is slow and has different file permissions.
+
+### 6. Install PyTorch in the server's Python folder
+
+`start.sh` reuses `server/.venv` when it already exists. Make it first so PyTorch and the server share one environment.
+
+```bash
+cd ~/opencell/server
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+Now install PyTorch. On <https://pytorch.org/get-started/locally/>, choose **Linux**, **Pip**, your Python version, and a CUDA version your driver supports. For example, with CUDA 12.8:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu128
+```
+
+Check that PyTorch can see the GPU:
+
+```bash
+python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no GPU')"
+deactivate
+```
+
+The second line must be `True` and the third should name your card. If it says `False`, see [Problems on WSL2](#problems-on-wsl2).
+
+### 7. Start the model server
+
+```bash
+cd ~/opencell/server
+./start.sh
+```
+
+`start.sh` uses the `.venv` you just made, installs the other requirements, and starts the server on port 8811. The first start downloads the model (about 16 GB, free, Apache-2.0). Wait for the line `Application startup complete`; loading can take several minutes. Leave this terminal open.
+
+On a personal machine, you can keep the server off your network with:
+
+```bash
+CELLGEMMA_BIND=127.0.0.1 ./start.sh
+```
+
+Keys, a browser allow-list and the other server settings work exactly as in [Path 2](#path-2-a-cloud-gpu-including-indian-gpu-clouds).
+
+### 8. Check the server
+
+Open a second Ubuntu terminal (in Windows Terminal, press Ctrl+Shift+T or choose Ubuntu again) and run:
+
+```bash
+curl http://localhost:8811/health
+```
+
+When the reply contains `"ok": true`, the model is loaded. If it says `"loading": true`, wait and try again. If `curl` cannot connect, the server is still downloading or has stopped; read the first terminal.
+
+### 9. Start the interface
+
+In the second Ubuntu terminal:
+
+```bash
+cd ~/opencell
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+exec bash
+nvm install 24
+nvm use
+npm install
+CELLGEMMA_UPSTREAM=http://localhost:8811 npm run dev
+```
+
+`exec bash` reloads the shell so the `nvm` command is found. If it is still not found, close Ubuntu and open it again. Node 24 is the version in `.nvmrc`.
+
+### 10. Open it on Windows
+
+Open your normal Windows browser at <http://localhost:4330/app/>. WSL2 forwards `localhost` from Windows to Ubuntu, so no IP address is needed. With `CELLGEMMA_UPSTREAM` set, the explorer connects to the server by itself.
+
+You can also skip the proxy: choose **Bring your CellGemma API key**, type `http://localhost:8811` in the Connect screen, and press **Test and connect**.
+
+Keep both Ubuntu terminals open while you use it. Press Ctrl+C in either one to stop that part.
+
+### Problems on WSL2
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `wsl` is not recognized, or `WSL 2 requires an update to its kernel component` | WSL is missing or old | Run Windows Update, then `wsl --update`. Enable **Virtual Machine Platform** and **Windows Subsystem for Linux** in Windows Features if the installer asks. |
+| `WSL 2 requires virtualization` or a BIOS error during install | Virtualization is off | Turn on Intel VT-x or AMD-V (SVM) in the BIOS, then retry `wsl --install`. |
+| `nvidia-smi` is missing inside Ubuntu | WSL is old or the GPU is not passed through | Run `wsl --update`, install the current NVIDIA Windows driver, then `wsl --shutdown` and reopen Ubuntu. |
+| `NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver` | Windows driver is too old, or a Linux driver was installed inside WSL | Install the NVIDIA Windows driver again, remove any NVIDIA driver installed with `apt`, then `wsl --shutdown`. |
+| `torch.cuda.is_available()` prints `False` | PyTorch is the CPU build, or WSL cannot see the GPU | Confirm `nvidia-smi` works inside Ubuntu, then reinstall PyTorch with the CUDA command from the PyTorch page inside `server/.venv`. |
+| `No module named venv` or `ensurepip is not available` | The venv package is missing | `sudo apt install python3-venv`, then make `.venv` again. |
+| `externally-managed-environment` from `pip` | You are using the system Python instead of the server environment | Run `. ~/opencell/server/.venv/bin/activate` first. |
+| `RuntimeError: CUDA out of memory`, or the model fails to load | The card is too small, or Windows apps are using the GPU memory | Close games and GPU-heavy apps, check `nvidia-smi` inside Ubuntu, and use a card with 24 GB or more. |
+| The model download stops, or `No space left on device` | WSL has run out of disk | Check `df -h ~`. Free space in Ubuntu and in Windows; the model and its cache need about 20 GB. |
+| Installs and model loading are very slow | The project is on `/mnt/c` | Move it to `~/opencell` inside Ubuntu. |
+| `EADDRINUSE` for port 8811 or 4330 | Another program already uses the port | Start the server with `CELLGEMMA_PORT=8812 ./start.sh` and the interface with `CELLGEMMA_UPSTREAM=http://localhost:8812 npm run dev`, or stop the other program. |
+| The browser says nothing answered, but `curl` works in Ubuntu | Windows is not forwarding `localhost`, or the server is still loading | Try `http://127.0.0.1:4330/app/`, wait for `"ok": true`, then run `wsl --shutdown` in PowerShell and start both again. |
 
 ## Path 2: a cloud GPU (including Indian GPU clouds)
 
