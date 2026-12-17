@@ -15,6 +15,11 @@ Thank you for helping. This project is small, so a clear issue or a small pull r
 - **Improve the words.** The interface should be understood by someone new to biology. If a sentence is hard to follow, fix it.
 - **Add a test.** Especially for the server and gateway.
 
+## Where things are
+
+- ["How it fits together"](README.md#how-it-fits-together) in the README is the short map.
+- [docs/CODEMAP.md](docs/CODEMAP.md) lists what each top-level file in `src/`, `server/`, and `gateway/` does (and what it talks to).
+
 ## Set up
 
 ```bash
