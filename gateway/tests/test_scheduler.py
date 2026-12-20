@@ -8,6 +8,8 @@ backends are just URLs marked healthy, and usage is a fake that records
 refunds.
 """
 
+import asyncio
+
 import pytest
 
 from config import Settings
@@ -44,7 +46,7 @@ def make_job(owner):
 
 def submit(scheduler, owner):
     job = make_job(owner)
-    scheduler.submit(job)
+    asyncio.run(scheduler.submit(job))
     return job
 
 
@@ -128,7 +130,7 @@ def test_submit_rejects_with_queue_full_at_queue_max():
     rejected = make_job("carol")
 
     with pytest.raises(QueueFull):
-        scheduler.submit(rejected)
+        asyncio.run(scheduler.submit(rejected))
 
     # The rejected job was not queued, marked active, or remembered.
     assert [job.owner for job in scheduler.q] == ["alice", "bob"]
